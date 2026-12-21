@@ -345,6 +345,77 @@ TEST("largest buffer (sto_len 0xFFFF): indexes wrap at RingBufCtr max") {
 }
 #endif /* Q_HOST */
 
+TEST("block: put_block/get_block basic, partial, and zero-length") {
+    RingBufElement const src[8] = {
+        0x10U, 0x11U, 0x12U, 0x13U, 0x14U, 0x15U, 0x16U, 0x17U
+    };
+    RingBufElement dst[8] = { 0U };
+    RingBuf_ctor(&rb2, buf2, ARRAY_NELEM(buf2)); /* cap = 7 */
+
+    /* zero-length calls */
+    VERIFY(0U == RingBuf_put_block(&rb2, src, 0U));
+    VERIFY(0U == RingBuf_get_block(&rb2, dst, 0U));
+    /* get on empty */
+    VERIFY(0U == RingBuf_get_block(&rb2, dst, 4U));
+
+    /* put 4 elements */
+    VERIFY(4U == RingBuf_put_block(&rb2, src, 4U));
+    VERIFY(3U == RingBuf_num_free(&rb2));
+
+    /* request 8 when only 3 free -> partial write of 3 */
+    VERIFY(3U == RingBuf_put_block(&rb2, &src[4], 8U));
+    VERIFY(0U == RingBuf_num_free(&rb2));
+    /* put on full -> 0 */
+    VERIFY(0U == RingBuf_put_block(&rb2, src, 2U));
+
+    /* request 8 when 7 used -> partial read of 7 */
+    VERIFY(7U == RingBuf_get_block(&rb2, dst, 8U));
+    VERIFY(7U == RingBuf_num_free(&rb2));
+    for (RingBufCtr i = 0U; i < 7U; ++i) {
+        VERIFY(src[i] == dst[i]);
+    }
+    VERIFY(0U == RingBuf_get_block(&rb2, dst, 1U));
+}
+
+TEST("block: wrap-around split and exact end boundary") {
+    RingBufElement const src[7] = {
+        0xA1U, 0xA2U, 0xA3U, 0xA4U, 0xA5U, 0xA6U, 0xA7U
+    };
+    RingBufElement dst[7] = { 0U };
+    RingBuf_ctor(&rb2, buf2, ARRAY_NELEM(buf2)); /* end = 8, cap = 7 */
+
+    /* advance to index 5 so 3 slots remain before end (5,6,7) */
+    rb_advance(&rb2, 5U);
+    /* exact end boundary: put 3 -> head wraps 5 -> 0 (second == 0) */
+    VERIFY(3U == RingBuf_put_block(&rb2, src, 3U));
+    VERIFY(4U == RingBuf_num_free(&rb2));
+    /* now head == 0, tail == 5 (head < tail); put 4 more fills buffer */
+    VERIFY(4U == RingBuf_put_block(&rb2, &src[3], 5U));
+    VERIFY(0U == RingBuf_num_free(&rb2));
+
+    /* exact end boundary on get: get 3 -> tail wraps 5 -> 0 (second == 0) */
+    VERIFY(3U == RingBuf_get_block(&rb2, dst, 3U));
+    for (RingBufCtr i = 0U; i < 3U; ++i) {
+        VERIFY(src[i] == dst[i]);
+    }
+    /* drain remaining 4 */
+    VERIFY(4U == RingBuf_get_block(&rb2, &dst[3], 4U));
+    for (RingBufCtr i = 3U; i < 7U; ++i) {
+        VERIFY(src[i] == dst[i]);
+    }
+    VERIFY(7U == RingBuf_num_free(&rb2));
+
+    /* split wrap-around (second > 0) for both put_block and get_block */
+    rb_advance(&rb2, 6U); /* head == tail == 6; 2 slots to end */
+    VERIFY(7U == RingBuf_put_block(&rb2, src, 7U));
+    VERIFY(0U == RingBuf_num_free(&rb2));
+    VERIFY(7U == RingBuf_get_block(&rb2, dst, 7U));
+    VERIFY(7U == RingBuf_num_free(&rb2));
+    for (RingBufCtr i = 0U; i < 7U; ++i) {
+        VERIFY(src[i] == dst[i]);
+    }
+}
+
 } /* TEST_GROUP() */
 
 static void rb_handler(RingBufElement const el) {

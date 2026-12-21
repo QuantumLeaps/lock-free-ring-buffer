@@ -83,6 +83,12 @@ void RingBuf_ctor(RingBuf * const me,
 RingBufCtr RingBuf_num_free(RingBuf * const me);
 bool RingBuf_put(RingBuf * const me, RingBufElement const el);
 bool RingBuf_get(RingBuf * const me, RingBufElement *pel);
+RingBufCtr RingBuf_put_block(RingBuf * const me,
+                             RingBufElement const * const src,
+                             RingBufCtr const len);
+RingBufCtr RingBuf_get_block(RingBuf * const me,
+                             RingBufElement * const dst,
+                             RingBufCtr const len);
 
 //! Ring buffer callback function for RingBuf_process_all()
 //
