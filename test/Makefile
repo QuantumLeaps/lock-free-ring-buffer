@@ -70,6 +70,7 @@ INCLUDES := -I. \
 # C source files...
 C_SRCS := \
 	ring_buf.c \
+	ring_buf_block.c \
 	test_ring_buf.c \
 	et.c \
 	et_host.c

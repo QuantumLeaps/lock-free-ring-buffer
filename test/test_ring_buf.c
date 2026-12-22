@@ -346,8 +346,9 @@ TEST("largest buffer (sto_len 0xFFFF): indexes wrap at RingBufCtr max") {
 #endif /* Q_HOST */
 
 TEST("block: put_block/get_block basic, partial, and zero-length") {
-    RingBufElement const src[8] = {
-        0x10U, 0x11U, 0x12U, 0x13U, 0x14U, 0x15U, 0x16U, 0x17U
+    RingBufElement const src[12] = {
+        0x10U, 0x11U, 0x12U, 0x13U, 0x14U, 0x15U,
+        0x16U, 0x17U, 0x18U, 0x19U, 0x1AU, 0x1BU
     };
     RingBufElement dst[8] = { 0U };
     RingBuf_ctor(&rb2, buf2, ARRAY_NELEM(buf2)); /* cap = 7 */
@@ -378,8 +379,8 @@ TEST("block: put_block/get_block basic, partial, and zero-length") {
 }
 
 TEST("block: wrap-around split and exact end boundary") {
-    RingBufElement const src[7] = {
-        0xA1U, 0xA2U, 0xA3U, 0xA4U, 0xA5U, 0xA6U, 0xA7U
+    RingBufElement const src[8] = {
+        0xA1U, 0xA2U, 0xA3U, 0xA4U, 0xA5U, 0xA6U, 0xA7U, 0xA8U
     };
     RingBufElement dst[7] = { 0U };
     RingBuf_ctor(&rb2, buf2, ARRAY_NELEM(buf2)); /* end = 8, cap = 7 */
