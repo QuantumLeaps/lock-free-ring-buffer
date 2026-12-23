@@ -37,11 +37,12 @@ Fortunately, this is the most frequently encountered scenario in deeply
 embedded applications.
 
 # Code Structure
-The ring buffer implementation consists of two files located in the
+The ring buffer implementation consists of the following files located in the
 src directory:
 
 - [ring_buf.h](src/ring_buf.h)  - contains the interface
-- [ring_buf.c](src/ring_buf.c)  - contains the implementation
+- [ring_buf.c](src/ring_buf.c)  - contains the core implementation
+- [ring_buf_block.c](src/ring_buf_block.c)  - optional block transfer API (`RingBuf_put_block()` / `RingBuf_get_block()`, uses `memcpy()`; omit from the build if not needed)
 
 The ring buffer holds elements of they type RingBufElement, which
 can be customized (typically `uint8_t`, `uint16_t`, `uint32_t`, `float`,
@@ -262,9 +263,12 @@ As of 2026-11-22, verified-libs labels its results as "harness development,
 not published results". Please see the verified-libs
 [RESULTS.md](https://github.com/verified-libs/verified-libs/blob/main/RESULTS.md)
 and the [method](https://verified-libs.org/method.html) for the current
-numbers and the details of the testing. LFRB has no block API, so the
-verified-libs block-transfer numbers for LFRB are loops of single-element
-calls.
+numbers and the details of the testing. LFRB 4.0.0 (the tested commit) had no
+block API, so the verified-libs block-transfer numbers for LFRB are loops of
+single-element calls. An optional block API (`RingBuf_put_block()` /
+`RingBuf_get_block()`) has since been added in
+[ring_buf_block.c](src/ring_buf_block.c) and can be omitted from the build if
+not needed.
 
 
 # Licensing

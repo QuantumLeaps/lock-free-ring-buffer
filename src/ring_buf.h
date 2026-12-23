@@ -84,6 +84,54 @@ RingBufCtr RingBuf_num_free(RingBuf * const me);
 bool RingBuf_put(RingBuf * const me, RingBufElement const el);
 bool RingBuf_get(RingBuf * const me, RingBufElement *pel);
 
+//! Put a block of elements into the ring buffer (optional)
+//
+// @details
+// Copies up to @p len elements (not bytes) from @p src into the ring buffer
+// and returns the number of elements actually written, which can be fewer
+// than @p len if the buffer does not have enough free space. The caller must
+// check the returned count.
+//
+// Block boundaries are not preserved: the ring buffer remains a plain stream
+// of elements, and the interpretation of a "block" is left entirely to the
+// agreement between the producer and the consumer (for example, variable-size
+// messages need their own framing, such as a length prefix).
+//
+// The consumer sees the newly written data only after the entire block has
+// been copied into the buffer.
+//
+// @note
+// This function is optional and requires adding `ring_buf_block.c` to the
+// build.
+//
+RingBufCtr RingBuf_put_block(RingBuf * const me,
+                             RingBufElement const * const src,
+                             RingBufCtr const len);
+
+//! Get a block of elements from the ring buffer (optional)
+//
+// @details
+// Copies up to @p len elements (not bytes) from the ring buffer into @p dst
+// and returns the number of elements actually read, which can be fewer than
+// @p len if fewer elements are currently available. The caller must check
+// the returned count.
+//
+// Block boundaries are not preserved: the ring buffer remains a plain stream
+// of elements, and the interpretation of a "block" is left entirely to the
+// agreement between the producer and the consumer (for example, variable-size
+// messages need their own framing, such as a length prefix).
+//
+// The producer sees the freed space only after the entire block has been
+// copied out of the buffer.
+//
+// @note
+// This function is optional and requires adding `ring_buf_block.c` to the
+// build.
+//
+RingBufCtr RingBuf_get_block(RingBuf * const me,
+                             RingBufElement * const dst,
+                             RingBufCtr const len);
+
 //! Ring buffer callback function for RingBuf_process_all()
 //
 // @details

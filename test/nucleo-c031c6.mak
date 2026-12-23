@@ -73,6 +73,7 @@ ASM_SRCS :=
 # C source files
 C_SRCS := \
 	ring_buf.c \
+	ring_buf_block.c \
 	test_ring_buf.c \
 	et.c \
 	bsp_nucleo-c031c6.c \
