@@ -36,8 +36,8 @@
 #
 # The tests are always built with structural coverage instrumentation.
 # After the run, gcov reports the coverage of the code under test (CUT,
-# ring_buf.c) in the file ring_buf.cov (also shown on the console) and
-# in the annotated source file ring_buf.c.gcov.
+# ring_buf.c and ring_buf_block.c) in the file test_ring_buf.cov (also
+# shown on the console) and in the annotated source files *.c.gcov.
 #
 # NOTE:
 # To use this Makefile on Windows, you will need the GNU make utility, which
@@ -51,7 +51,9 @@ PROJECT := test_ring_buf
 ET_DIR  := ../et
 
 # code under test (CUT), whose coverage is reported (without extension)
-CUT     := ring_buf
+CUT     := \
+	ring_buf \
+	ring_buf_block
 
 # list of all source directories used by this project
 VPATH := . \
@@ -181,8 +183,8 @@ $(TARGET_EXE) : $(C_OBJS_EXT) $(CPP_OBJS_EXT)
 run : $(TARGET_EXE)
 	-$(RM) $(BIN_DIR)/*.gcda
 	$(TARGET_EXE)
-	$(COV) -o $(BIN_DIR) $(CUT) > $(CUT).cov
-	$(CAT) $(CUT).cov
+	$(COV) -o $(BIN_DIR) $(CUT) > $(PROJECT).cov
+	$(CAT) $(PROJECT).cov
 
 $(BIN_DIR)/%.d : %.cpp
 	$(CPP) -MM -MT $(@:.d=.o) $(CPPFLAGS) $< > $@
@@ -210,7 +212,7 @@ endif
 
 clean :
 	-$(RM) -rf $(BIN_DIR)
-	-$(RM) -f *.gcov $(CUT).cov
+	-$(RM) -f *.gcov $(PROJECT).cov
 
 show :
 	@echo PROJECT      = $(PROJECT)

@@ -1,5 +1,5 @@
 //============================================================================
-// Lock-Free Ring Buffer (LFRB) for embedded systems — optional block API
+// Lock-Free Ring Buffer (LFRB) for embedded systems - optional block API
 // GitHub: https://github.com/QuantumLeaps/lock-free-ring-buffer
 //
 //                    Q u a n t u m  L e a P s

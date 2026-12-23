@@ -63,7 +63,7 @@ Specifically, the ET tests and examples of use of LFRB are located in the file:
 - [test/test_ring_buf.c](test/test_ring_buf.c) - example of use and tests the LFRB.
 
 ## Test Suite
-The test suite consists of 18 tests in one ET test group
+The test suite consists of 20 tests in one ET test group
 ("lock-free ring buffer"). Helpers used by the tests:
 
 - `rb_advance()` moves head and tail of an empty buffer forward with
@@ -91,24 +91,27 @@ The test suite consists of 18 tests in one ET test group
 | 16 | smallest useful buffer (sto_len 2) holds exactly one element | capacity 1, full/empty, index wrap every 2 operations, process_all |
 | 17 | degenerate buffer (sto_len 1) has zero capacity | put always fails, the storage is not written, get fails, the handler is never called |
 | 18 | largest buffer (sto_len 0xFFFF): indexes wrap at RingBufCtr max | the `uint16_t` index limit: fill 0xFFFE elements, put on full, head and tail wrap 0xFFFE->0. Guarded by `#ifdef Q_HOST` (needs 64 KB of RAM) |
+| 19 | block: put_block/get_block basic, partial, and zero-length | zero-length calls; get on empty and put on full return 0; partial put (3 of 8) and partial get (7 of 8); FIFO data checked |
+| 20 | block: wrap-around split and exact end boundary | blocks ending exactly at the end of the storage; blocks split in two by the wrap-around, for both put and get; FIFO data checked |
 
-Tests 5-18 each construct their own buffer with `RingBuf_ctor()`, so they
+Tests 5-20 each construct their own buffer with `RingBuf_ctor()`, so they
 do not depend on each other. Tests 1-4 share one global buffer and are
 meant to run in sequence.
 
 ### Code Coverage
 The test `Makefile` always builds the tests with coverage instrumentation
-and reports the coverage of the code under test (`src/ring_buf.c`) after
-every run (see [Testing on the Host](#testing-on-the-host)):
+and reports the coverage of the code under test (`src/ring_buf.c` and
+`src/ring_buf_block.c`) after every run (see [Testing on the Host](#testing-on-the-host)):
 
-| Metric | Coverage of `src/ring_buf.c` |
-|---|---|
-| Statements (lines) | 44/44 = **100%** |
-| Branches | 16/16 = **100%** |
-| Condition outcomes (gcc 14+) | 16/16 = **100%** |
+| Metric | `src/ring_buf.c` | `src/ring_buf_block.c` |
+|---|---|---|
+| Statements (lines) | 44/44 = **100%** | 42/42 = **100%** |
+| Branches | 16/16 = **100%** | 16/16 = **100%** |
+| Condition outcomes (gcc 14+) | 16/16 = **100%** | 16/16 = **100%** |
 
 The coverage was also cross-checked with `-O0` (the project builds at `-O`,
-which can merge branches): 46/46 lines and 16/16 branches.
+which can merge branches): 46/46 lines and 16/16 branches for `ring_buf.c`,
+42/42 lines and 16/16 branches for `ring_buf_block.c`.
 
 > **NOTE**<br>
 The complete coverage report, including the **condition coverage**
@@ -149,18 +152,20 @@ test suite. The suite detects (kills) all 11:
 ## Testing on the Host
 To build and run the tests on the host, open a terminal, change to the `test`
 sub-directory and type `make`. The tests run and then `gcov` reports the
-coverage of `ring_buf.c` in the file `ring_buf.cov` (also shown on the
-console) and in the annotated source file `ring_buf.c.gcov`. The generated
+coverage of `ring_buf.c` and `ring_buf_block.c` in the file
+`test_ring_buf.cov` (also shown on the console) and in the annotated source
+files `ring_buf.c.gcov` and `ring_buf_block.c.gcov`. The generated
 output (with GCC 14) is shown below (the dependency-generation lines are
 omitted):
 
 ```
 make
 gcc -c -g -O -fno-pie -std=c11 -pedantic -Wall -Wextra -W --coverage -fcondition-coverage   -I. -I../src -I../et  -DQ_HOST ../src/ring_buf.c -o build_host/ring_buf.o
+gcc -c -g -O -fno-pie -std=c11 -pedantic -Wall -Wextra -W --coverage -fcondition-coverage   -I. -I../src -I../et  -DQ_HOST ../src/ring_buf_block.c -o build_host/ring_buf_block.o
 gcc -c -g -O -fno-pie -std=c11 -pedantic -Wall -Wextra -W --coverage -fcondition-coverage   -I. -I../src -I../et  -DQ_HOST test_ring_buf.c -o build_host/test_ring_buf.o
 gcc -c -g -O -fno-pie -std=c11 -pedantic -Wall -Wextra -W --coverage -fcondition-coverage   -I. -I../src -I../et  -DQ_HOST ../et/et.c -o build_host/et.o
 gcc -c -g -O -fno-pie -std=c11 -pedantic -Wall -Wextra -W --coverage -fcondition-coverage   -I. -I../src -I../et  -DQ_HOST ../et/et_host.c -o build_host/et_host.o
-gcc     --coverage -fcondition-coverage   -no-pie  -o build_host/test_ring_buf build_host/ring_buf.o build_host/test_ring_buf.o build_host/et.o build_host/et_host.o
+gcc     --coverage -fcondition-coverage   -no-pie  -o build_host/test_ring_buf build_host/ring_buf.o build_host/ring_buf_block.o build_host/test_ring_buf.o build_host/et.o build_host/et_host.o
 rm -f build_host/*.gcda
 build_host/test_ring_buf
 
@@ -184,10 +189,12 @@ ET embedded test 2.0.0, https://github.com/QuantumLeaps/ET
 [16] "smallest useful buffer (sto_len 2) holds exactly one element" .. PASSED
 [17] "degenerate buffer (sto_len 1) has zero capacity" .. PASSED
 [18] "largest buffer (sto_len 0xFFFF): indexes wrap at RingBufCtr max" .. PASSED
------------- 18 test(s), 0 skipped -------------
+[19] "block: put_block/get_block basic, partial, and zero-length" .. PASSED
+[20] "block: wrap-around split and exact end boundary" .. PASSED
+------------ 20 test(s), 0 skipped -------------
 OK
-gcov -abcgum -o build_host ring_buf > ring_buf.cov
-cat ring_buf.cov
+gcov -abcgum -o build_host ring_buf ring_buf_block > test_ring_buf.cov
+cat test_ring_buf.cov
 File '../src/ring_buf.c'
 Lines executed:100.00% of 44
 Branches executed:100.00% of 16
@@ -196,7 +203,15 @@ Calls executed:100.00% of 1
 Condition outcomes covered:100.00% of 16
 Creating 'ring_buf.c.gcov'
 
-Lines executed:100.00% of 44
+File '../src/ring_buf_block.c'
+Lines executed:100.00% of 42
+Branches executed:100.00% of 16
+Taken at least once:100.00% of 16
+No calls
+Condition outcomes covered:100.00% of 16
+Creating 'ring_buf_block.c.gcov'
+
+Lines executed:100.00% of 86
 ```
 
 Other `make` targets: `make norun` (build only) and `make clean`
@@ -227,7 +242,8 @@ The following screen shot shows the build process, programming the board (by cop
 
 > **NOTE**<br>
 Test 18 (the largest buffer) needs 64 KB of RAM and is therefore built
-only on the host (`Q_HOST`).
+only on the host (`Q_HOST`). Consequently, the block tests 19 and 20 are
+reported on the board as tests 18 and 19.
 
 ## Independent Testing
 LFRB 4.0.0 (commit `0d6354a`) has been tested independently by the
@@ -237,7 +253,8 @@ library. LFRB is used through the adapter
 [adapter_qp_lfrb.c](https://github.com/verified-libs/verified-libs/blob/main/firmware/nrf5340-rb-bench/adapters_wave2/adapter_qp_lfrb.c)
 (byte elements, 128 slots, `RingBuf_ctor()`/`RingBuf_put()`/`RingBuf_get()`).
 LFRB needed nothing beyond the include path to build bare-metal
-(arm-none-eabi-gcc 14.2.1, `-O2 -DNDEBUG`).
+(arm-none-eabi-gcc 14.2.1, `-O2 -DNDEBUG`). The optional block API
+(`ring_buf_block.c`) was added later and is not covered by this testing.
 
 The verified-libs testing covers the concurrency properties that the
 single-threaded host tests cannot check:
