@@ -97,18 +97,21 @@ void RingBuf_process_all(RingBuf * const me, RingBufHandler handler) {
     RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_relaxed);
     RingBufCtr const head =
         atomic_load_explicit(&me->head, memory_order_acquire);
-    if (head != tail) { // buffer NOT empty?
-        RingBufElement const * const buf = me->buf;
-        RingBufCtr const end = me->end;
-        if (head < tail) { // wrapped: drain [tail, end), then [0, head)
-            for (; tail < end; ++tail) {
-                (*handler)(buf[tail]);
-            }
-            tail = 0U;
-        }
-        for (; tail < head; ++tail) {
+    RingBufElement const * const buf = me->buf;
+    if (head < tail) { // wrapped: drain through the final slot first
+        RingBufCtr const last = (RingBufCtr)(me->end - 1U);
+        while (tail < last) {
             (*handler)(buf[tail]);
+            ++tail;
+            atomic_store_explicit(&me->tail, tail, memory_order_release);
         }
-        atomic_store_explicit(&me->tail, head, memory_order_release);
+        (*handler)(buf[last]);
+        tail = 0U;
+        atomic_store_explicit(&me->tail, tail, memory_order_release);
+    }
+    while (tail < head) {
+        (*handler)(buf[tail]);
+        ++tail;
+        atomic_store_explicit(&me->tail, tail, memory_order_release);
     }
 }
