@@ -43,14 +43,16 @@ void RingBuf_ctor(RingBuf * const me,
 }
 //............................................................................
 bool RingBuf_put(RingBuf * const me, RingBufElement const el) {
-    RingBufCtr head =
-        atomic_load_explicit(&me->head, memory_order_relaxed) + 1U;
+    RingBufCtr const cur =
+        atomic_load_explicit(&me->head, memory_order_relaxed);
+    RingBufCtr head = (RingBufCtr)(cur + 1U);
     if (head == me->end) {
         head = 0U;
     }
-    RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_acquire);
+    RingBufCtr const tail =
+        atomic_load_explicit(&me->tail, memory_order_acquire);
     if (head != tail) { // buffer NOT full?
-        me->buf[atomic_load_explicit(&me->head, memory_order_relaxed)] = el;
+        me->buf[cur] = el;
         atomic_store_explicit(&me->head, head, memory_order_release);
         return true;
     }
@@ -61,7 +63,8 @@ bool RingBuf_put(RingBuf * const me, RingBufElement const el) {
 //............................................................................
 bool RingBuf_get(RingBuf * const me, RingBufElement *pel) {
     RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_relaxed);
-    RingBufCtr head = atomic_load_explicit(&me->head, memory_order_acquire);
+    RingBufCtr const head =
+        atomic_load_explicit(&me->head, memory_order_acquire);
     if (head != tail) { // buffer NOT empty?
         *pel = me->buf[tail];
         ++tail;
@@ -77,29 +80,35 @@ bool RingBuf_get(RingBuf * const me, RingBufElement *pel) {
 }
 //............................................................................
 RingBufCtr RingBuf_num_free(RingBuf * const me) {
-    RingBufCtr head = atomic_load_explicit(&me->head, memory_order_acquire);
-    RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_relaxed);
-    if (head == tail) { // buffer empty?
-        return (RingBufCtr)(me->end - 1U);
-    }
-    else if (head < tail) {
+    RingBufCtr const head =
+        atomic_load_explicit(&me->head, memory_order_acquire);
+    RingBufCtr const tail =
+        atomic_load_explicit(&me->tail, memory_order_relaxed);
+    if (head < tail) {
         return (RingBufCtr)(tail - head - 1U);
     }
     else {
-        return (RingBufCtr)(me->end + tail - head - 1U);
+        return (RingBufCtr)((me->end - head) + tail - 1U);
     }
 }
 
 //............................................................................
 void RingBuf_process_all(RingBuf * const me, RingBufHandler handler) {
     RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_relaxed);
-    RingBufCtr head = atomic_load_explicit(&me->head, memory_order_acquire);
-    while (head != tail) { // buffer NOT empty?
-        (*handler)(me->buf[tail]);
-        ++tail;
-        if (tail == me->end) {
+    RingBufCtr const head =
+        atomic_load_explicit(&me->head, memory_order_acquire);
+    if (head != tail) { // buffer NOT empty?
+        RingBufElement const * const buf = me->buf;
+        RingBufCtr const end = me->end;
+        if (head < tail) { // wrapped: drain [tail, end), then [0, head)
+            for (; tail < end; ++tail) {
+                (*handler)(buf[tail]);
+            }
             tail = 0U;
         }
-        atomic_store_explicit(&me->tail, tail, memory_order_release);
+        for (; tail < head; ++tail) {
+            (*handler)(buf[tail]);
+        }
+        atomic_store_explicit(&me->tail, head, memory_order_release);
     }
 }
