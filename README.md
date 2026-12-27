@@ -246,46 +246,46 @@ only on the host (`Q_HOST`). Consequently, the block tests 19 and 20 are
 reported on the board as tests 18 and 19.
 
 ## Independent Testing
-LFRB 4.0.0 (commit `0d6354a`) has been tested independently by the
+LFRB 4.1.0 (commit `a31da4c`) has been tested independently by the
 [verified-libs](https://verified-libs.org) project, which tests embedded
 ring buffer libraries on real hardware with the same test suite for every
 library. LFRB is used through the adapter
 [adapter_qp_lfrb.c](https://github.com/verified-libs/verified-libs/blob/main/firmware/nrf5340-rb-bench/adapters_wave2/adapter_qp_lfrb.c)
-(byte elements, 128 slots, `RingBuf_ctor()`/`RingBuf_put()`/`RingBuf_get()`).
+(byte elements, 128 slots), which calls the single-element functions
+`RingBuf_put()`/`RingBuf_get()` as well as the optional block functions
+`RingBuf_put_block()`/`RingBuf_get_block()`.
 LFRB needed nothing beyond the include path to build bare-metal
-(arm-none-eabi-gcc 14.2.1, `-O2 -DNDEBUG`). The optional block API
-(`ring_buf_block.c`) was added later and is not covered by this testing.
+(arm-none-eabi-gcc 14.2.1, `-O2 -DNDEBUG`).
 
 The verified-libs testing covers the concurrency properties that the
 single-threaded host tests cannot check:
 
 - **Model checking (GenMC, C11 memory model RC11):** all thread
-  interleavings of single-element put/get between two threads:
-  **pass** (7118 executions explored). The negative controls (release and
+  interleavings between two threads: **pass** for single-element put/get
+  (7118 executions explored), block put/get (730), block put with
+  single-element get (520), and single-element put with block get (2829). The negative controls (release and
   acquire weakened to relaxed) are required to fail, and do.
 - **ISR stress tests:** timer interrupt <-> main loop, in both directions,
+  with single-element and block calls,
   with random seeds and interrupt rates and with an "interrupt sweep" that
   hits every instruction boundary of a call, on six boards (nRF5340 DK,
   Raspberry Pi Pico 2, NUCLEO-G474RE, NUCLEO-H723ZG, NUCLEO-G0B1RE,
   SAM D20 Xplained Pro). A run counts only if a deliberately broken control
   buffer is caught. **No errors** were reported for LFRB.
-- **Speed:** mean cycles per call (1-byte put / get, code in flash, cache on):
+- **Speed:** mean cycles per call for 1-byte put / get, and mean cycles per
+  byte for 64-byte blocks (code in flash, cache on):
 
-| nRF5340 (M33) | Pico 2 (M33) | G474 (M4) | H723 (M7) | G0B1 (M0+) | SAM D20 (M0+) |
-|---|---|---|---|---|---|
-| 50 / 44 | 39 / 36 | 46 / 46 | 47 / 42 | 69 / 61 | 70 / 63 |
+| | nRF5340 (M33) | Pico 2 (M33) | G474 (M4) | H723 (M7) | G0B1 (M0+) | SAM D20 (M0+) |
+|---|---|---|---|---|---|---|
+| 1-byte put / get (cycles per call) | 50 / 46 | 39 / 36 | 46 / 46 | 47 / 42 | 69 / 61 | 70 / 63 |
+| 64-byte block (cycles per byte) | 3.5 | 2.8 | 3.2 | 3.3 | 12.2 | 12.2 |
 
 > **NOTE**<br>
-As of 2026-11-22, verified-libs labels its results as "harness development,
-not published results". Please see the verified-libs
-[RESULTS.md](https://github.com/verified-libs/verified-libs/blob/main/RESULTS.md)
+The results above are as of 2026-12-26. Please see the verified-libs
+[page about LFRB](https://verified-libs.org/lib-quantumleaps-lfrb.html),
+[RESULTS.md](https://github.com/verified-libs/verified-libs/blob/main/RESULTS.md),
 and the [method](https://verified-libs.org/method.html) for the current
-numbers and the details of the testing. LFRB 4.0.0 (the tested commit) had no
-block API, so the verified-libs block-transfer numbers for LFRB are loops of
-single-element calls. An optional block API (`RingBuf_put_block()` /
-`RingBuf_get_block()`) has since been added in
-[ring_buf_block.c](src/ring_buf_block.c) and can be omitted from the build if
-not needed.
+numbers and the details of the testing.
 
 
 # Licensing
