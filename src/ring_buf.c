@@ -43,15 +43,15 @@ void RingBuf_ctor(RingBuf * const me,
 }
 //............................................................................
 bool RingBuf_put(RingBuf * const me, RingBufElement const el) {
-    RingBufCtr head =
-        atomic_load_explicit(&me->head, memory_order_relaxed) + 1U;
-    if (head == me->end) {
-        head = 0U;
-    }
-    RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_acquire);
-    if (head != tail) { // buffer NOT full?
-        me->buf[atomic_load_explicit(&me->head, memory_order_relaxed)] = el;
-        atomic_store_explicit(&me->head, head, memory_order_release);
+    RingBufCtr const head =
+        atomic_load_explicit(&me->head, memory_order_relaxed);
+    RingBufCtr const tail =
+        atomic_load_explicit(&me->tail, memory_order_acquire);
+    RingBufCtr const next =
+        (head + 1U == me->end) ? 0U : (RingBufCtr)(head + 1U);
+    if (next != tail) { // buffer NOT full?
+        me->buf[head] = el;
+        atomic_store_explicit(&me->head, next, memory_order_release);
         return true;
     }
     else {
@@ -77,17 +77,15 @@ bool RingBuf_get(RingBuf * const me, RingBufElement *pel) {
 }
 //............................................................................
 RingBufCtr RingBuf_num_free(RingBuf * const me) {
-    RingBufCtr head = atomic_load_explicit(&me->head, memory_order_acquire);
-    RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_relaxed);
-    if (head == tail) { // buffer empty?
-        return (RingBufCtr)(me->end - 1U);
+    RingBufCtr const head =
+        atomic_load_explicit(&me->head, memory_order_acquire);
+    RingBufCtr const tail =
+        atomic_load_explicit(&me->tail, memory_order_relaxed);
+    RingBufCtr n_free = (RingBufCtr)(tail - head - 1U);
+    if (head >= tail) {
+        n_free = (RingBufCtr)(n_free + me->end);
     }
-    else if (head < tail) {
-        return (RingBufCtr)(tail - head - 1U);
-    }
-    else {
-        return (RingBufCtr)(me->end + tail - head - 1U);
-    }
+    return n_free;
 }
 
 //............................................................................

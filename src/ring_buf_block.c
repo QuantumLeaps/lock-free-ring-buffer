@@ -40,34 +40,31 @@ RingBufCtr RingBuf_put_block(RingBuf * const me,
                              RingBufElement const * const src,
                              RingBufCtr const len) {
     RingBufCtr head = atomic_load_explicit(&me->head, memory_order_relaxed);
-    RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_acquire);
-    RingBufCtr n_free;
-    if (head < tail) {
-        n_free = (RingBufCtr)(tail - head - 1U);
-    }
-    else {
-        n_free = (RingBufCtr)((me->end - head) + tail - 1U);
+    RingBufCtr const tail =
+        atomic_load_explicit(&me->tail, memory_order_acquire);
+    RingBufCtr const end = me->end;
+    RingBufCtr n_free = (RingBufCtr)(tail - head - 1U);
+    if (head >= tail) {
+        n_free = (RingBufCtr)(n_free + end);
     }
     RingBufCtr const n = (len < n_free) ? len : n_free;
     if (n == 0U) {
         return 0U;
     }
 
-    RingBufCtr const to_end = (RingBufCtr)(me->end - head);
-    RingBufCtr const first = (n < to_end) ? n : to_end;
-    memcpy(&me->buf[head], src, (size_t)first * sizeof(RingBufElement));
-
-    RingBufCtr const second = (RingBufCtr)(n - first);
-    if (second > 0U) {
-        memcpy(&me->buf[0], &src[first],
-               (size_t)second * sizeof(RingBufElement));
-        head = second;
+    RingBufCtr const to_end = (RingBufCtr)(end - head);
+    if (n < to_end) {
+        memcpy(&me->buf[head], src, (size_t)n * sizeof(RingBufElement));
+        head = (RingBufCtr)(head + n);
     }
     else {
-        head = (RingBufCtr)(head + first);
-        if (head == me->end) {
-            head = 0U;
+        memcpy(&me->buf[head], src, (size_t)to_end * sizeof(RingBufElement));
+        RingBufCtr const second = (RingBufCtr)(n - to_end);
+        if (second > 0U) {
+            memcpy(&me->buf[0], &src[to_end],
+                   (size_t)second * sizeof(RingBufElement));
         }
+        head = second;
     }
     atomic_store_explicit(&me->head, head, memory_order_release);
     return n;
@@ -77,34 +74,31 @@ RingBufCtr RingBuf_get_block(RingBuf * const me,
                              RingBufElement * const dst,
                              RingBufCtr const len) {
     RingBufCtr tail = atomic_load_explicit(&me->tail, memory_order_relaxed);
-    RingBufCtr head = atomic_load_explicit(&me->head, memory_order_acquire);
-    RingBufCtr used;
-    if (head >= tail) {
-        used = (RingBufCtr)(head - tail);
-    }
-    else {
-        used = (RingBufCtr)((me->end - tail) + head);
+    RingBufCtr const head =
+        atomic_load_explicit(&me->head, memory_order_acquire);
+    RingBufCtr const end = me->end;
+    RingBufCtr used = (RingBufCtr)(head - tail);
+    if (head < tail) {
+        used = (RingBufCtr)(used + end);
     }
     RingBufCtr const n = (len < used) ? len : used;
     if (n == 0U) {
         return 0U;
     }
 
-    RingBufCtr const to_end = (RingBufCtr)(me->end - tail);
-    RingBufCtr const first = (n < to_end) ? n : to_end;
-    memcpy(dst, &me->buf[tail], (size_t)first * sizeof(RingBufElement));
-
-    RingBufCtr const second = (RingBufCtr)(n - first);
-    if (second > 0U) {
-        memcpy(&dst[first], &me->buf[0],
-               (size_t)second * sizeof(RingBufElement));
-        tail = second;
+    RingBufCtr const to_end = (RingBufCtr)(end - tail);
+    if (n < to_end) {
+        memcpy(dst, &me->buf[tail], (size_t)n * sizeof(RingBufElement));
+        tail = (RingBufCtr)(tail + n);
     }
     else {
-        tail = (RingBufCtr)(tail + first);
-        if (tail == me->end) {
-            tail = 0U;
+        memcpy(dst, &me->buf[tail], (size_t)to_end * sizeof(RingBufElement));
+        RingBufCtr const second = (RingBufCtr)(n - to_end);
+        if (second > 0U) {
+            memcpy(&dst[to_end], &me->buf[0],
+                   (size_t)second * sizeof(RingBufElement));
         }
+        tail = second;
     }
     atomic_store_explicit(&me->tail, tail, memory_order_release);
     return n;

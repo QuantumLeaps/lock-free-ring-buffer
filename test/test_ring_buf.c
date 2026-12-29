@@ -390,8 +390,11 @@ TEST("block: wrap-around split and exact end boundary") {
     /* exact end boundary: put 3 -> head wraps 5 -> 0 (second == 0) */
     VERIFY(3U == RingBuf_put_block(&rb2, src, 3U));
     VERIFY(4U == RingBuf_num_free(&rb2));
-    /* now head == 0, tail == 5 (head < tail); put 4 more fills buffer */
-    VERIFY(4U == RingBuf_put_block(&rb2, &src[3], 5U));
+    /* verify head actually wrapped to 0 by interleaving a single put */
+    VERIFY(true == RingBuf_put(&rb2, src[3]));
+    VERIFY(3U == RingBuf_num_free(&rb2));
+    /* now head == 1, tail == 5 (head < tail); put 3 more fills buffer */
+    VERIFY(3U == RingBuf_put_block(&rb2, &src[4], 4U));
     VERIFY(0U == RingBuf_num_free(&rb2));
 
     /* exact end boundary on get: get 3 -> tail wraps 5 -> 0 (second == 0) */
@@ -399,9 +402,12 @@ TEST("block: wrap-around split and exact end boundary") {
     for (RingBufCtr i = 0U; i < 3U; ++i) {
         VERIFY(src[i] == dst[i]);
     }
-    /* drain remaining 4 */
-    VERIFY(4U == RingBuf_get_block(&rb2, &dst[3], 4U));
-    for (RingBufCtr i = 3U; i < 7U; ++i) {
+    /* verify tail actually wrapped to 0 by interleaving a single get */
+    VERIFY(true == RingBuf_get(&rb2, &dst[3]));
+    VERIFY(src[3] == dst[3]);
+    /* drain remaining 3 */
+    VERIFY(3U == RingBuf_get_block(&rb2, &dst[4], 3U));
+    for (RingBufCtr i = 4U; i < 7U; ++i) {
         VERIFY(src[i] == dst[i]);
     }
     VERIFY(7U == RingBuf_num_free(&rb2));
